@@ -1,3 +1,9 @@
+//dia 3 construccion de la api 
+const express = require("express");
+const app = express();
+app.use(express.json());
+ 
+const PORT = process.env.PORT || 777;
 //dia 1 Datos de las bebidas
 const BEBIDAS = [
   // --- Chupitos ---
@@ -112,75 +118,115 @@ function estaAbierto() {
   };
 }
  
-function mostrarCarta() {
+app.use((req, res, next) => {
+  const ahora = new Date().toLocaleTimeString("es-ES");
+  console.log(`[${ahora}] ${req.method} ${req.url}`);
+  next();
+});
+
+app.get("/carta", (req, res) => {
+  const { cat } = req.query;
   const categorias = ["chupito", "cubata", "cerveza"];
-  const etiquetas  = { chupito: "CHUPITOS", cubata: "CUBATAS", cerveza: "CERVEZAS" };
-
-  console.log(" EL CUBALITRO — LA CARTA");
  
-  categorias.forEach((cat) => {
-    console.log(`\n${etiquetas[cat]}`);
-    filtrarBebidas(cat).forEach((b) => {
-      console.log(`${b.nombre.padEnd(20)} ${formatearPrecio(b.precio).padStart(8)}[${b.marca}]`);
+  if (cat && !categorias.includes(cat)) {
+    return res.status(400).json({
+      error: `Categoría no válida. Usa: ${categorias.join(", ")}`,
     });
-  });
+  }
  
-  console.log("ESPECIALIDAD DE LA CASA");
-  console.log( `  ${CUBALITRO.nombre.padEnd(20)} ${formatearPrecio(CUBALITRO.precio).padStart(8)}`);
-  CUBALITRO.ingredientes.forEach((i) => console.log(`${i}`));
-}
-
-function mostrarHorario() {
+  const bebidas = filtrarBebidas(cat || "todos");
+  res.json({ total: bebidas.length, bebidas });
+});
+ 
+// GET /carta/buscar?q=ron
+app.get("/carta/buscar", (req, res) => {
+  const { q } = req.query;
+ 
+  if (!q || q.trim() === "") {
+    return res.status(400).json({ error: "Parámetro ?q= requerido." });
+  }
+ 
+  const resultados = buscarBebida(q);
+  res.json({ termino: q, total: resultados.length, resultados });
+});
+ 
+// GET /cubalitro
+app.get("/cubalitro", (req, res) => {
+  res.json({ ...CUBALITRO, precio_formato: formatearPrecio(CUBALITRO.precio) });
+});
+ 
+// GET /horario
+app.get("/horario", (req, res) => {
   const DIAS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
   const hoy  = DIAS[new Date().getDay()];
+  const horario = HORARIO.map((h) => ({ ...h, es_hoy: h.dia === hoy }));
+  res.json({ hoy, horario });
+});
  
-  console.log("HORARIO SEMANAL");
-  horario.forEach((h) => {
-    const esHoy = h.dia === hoy ? " ← HOY" : "";
-    console.log(`  ${h.dia.padEnd(12)}  ${h.abre} — ${h.cierra}${esHoy}`);
+// GET /estado
+app.get("/estado", (req, res) => {
+  res.json(estaAbierto());
+});
+ 
+// GET /bebida/:nombre
+app.get("/bebida/:nombre", (req, res) => {
+  const nombre = req.params.nombre.toLowerCase();
+ 
+  if (nombre === "cubalitro" || nombre === "el cubalitro") {
+    return res.json({
+      ...CUBALITRO,
+      precio_formato: formatearPrecio(CUBALITRO.precio),
+      es_especialidad: true,
+    });
+  }
+ 
+  const bebida = BEBIDAS.find((b) => b.nombre.toLowerCase() === nombre);
+ 
+  if (!bebida) {
+    return res.status(404).json({
+      error: `No encontramos "${req.params.nombre}" en la carta.`,
+    });
+  }
+ 
+  res.json({ ...bebida, precio_formato: formatearPrecio(bebida.precio) });
+});
+ 
+app.post("/pedido", (req, res) => {
+  const { bebidas } = req.body;
+ 
+  if (!bebidas || !Array.isArray(bebidas) || bebidas.length === 0) {
+    return res.status(400).json({
+      error: 'Body inválido. Envía { "bebidas": ["nombre1", "nombre2"] }',
+    });
+  }
+ 
+  const resultado = calcularPedido(bebidas);
+  const noEncontradas = resultado.lineas.filter((l) => l.error);
+ 
+  res.status(noEncontradas.length > 0 ? 207 : 200).json({
+    ...resultado,
+    advertencias: noEncontradas.length > 0
+      ? noEncontradas.map((l) => `"${l.nombre}" no está en la carta.`)
+      : [],
   });
-}
-function main() {
-  // Carta completa
-  mostrarCarta();
+});
  
-  // Horario
-  mostrarHorario();
+app.use((req, res) => {
+  res.status(404).json({ error: `Ruta ${req.url} no existe.` });
+});
  
-  // Estado actual del bar
-  const estado = estaAbierto();
-  console.log("Estado:", estado.mensaje);
- 
-  // Ejemplo de pedido
-  const pedido = calcularPedido(["Cubalitro", "Jägermeister", "Cruzcampo", "Gin Tonic"]);
-  console.log("Pedido de ejemplo:");
-  pedido.lineas.forEach((l) =>
-    l.precio !== null
-      ? console.log(`${l.nombre.padEnd(22)}${formatearPrecio(l.precio).padStart(8)}`)
-      : console.log(`${l.nombre.padEnd(22)}${l.error}`)
-  );
-  console.log(`${"TOTAL".padEnd(22)} ${pedido.total.padStart(8)}`);
- 
-  // Ejemplo de búsqueda
-  console.log(" Buscar 'ron':");
-  buscarBebida("ron").forEach((b) =>
-    console.log(`${b.nombre} (${b.marca}) — ${formatearPrecio(b.precio)}`)
-  );
-}
- 
-main();
-
-if (typeof module !== "undefined") {
-  module.exports = {
-    BEBIDAS,
-    CUBALITRO,
-    horario,
-    filtrarBebidas,
-    buscarBebida,
-    formatearPrecio,
-    calcularPedido,
-    estaAbierto,
-    mostrarCarta,
-    mostrarHorario,
-  };
-}
+app.use((err, req, res, _next) => {
+  console.error("Error interno:", err.message);
+  res.status(500).json({ error: "Error interno del servidor." });
+});
+app.listen(PORT, () => {
+  console.log(`El Cubalitro API corriendo en http://localhost:${PORT}`);
+  console.log("  GET  /carta               → Toda la carta");
+  console.log("  GET  /carta?cat=chupito   → Filtrar por categoría");
+  console.log("  GET  /carta/buscar?q=ron  → Buscar bebida");
+  console.log("  GET  /cubalitro           → Especialidad de la casa");
+  console.log("  GET  /horario             → Horario semanal");
+  console.log("  GET  /estado              → ¿Abierto ahora mismo?");
+  console.log("  GET  /bebida/:nombre      → Detalle de una bebida");
+  console.log("  POST /pedido              → Calcular total de una ronda");
+});
