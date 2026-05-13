@@ -3,7 +3,7 @@ const express = require("express");
 const app = express();
 app.use(express.json());
  
-const PORT = process.env.PORT || 777;
+const PORT = process.env.PORT || 7777;
 //dia 1 Datos de las bebidas
 const BEBIDAS = [
   // --- Chupitos ---
@@ -95,7 +95,7 @@ function calcularPedido(pedido) {
   };
 }
 function estaAbierto() {
-  const DIAS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+  const DIAS = ["Domingo","Lunes","Martes","Miercoles","Jueves","Viernes","Sabado"];
   const ahora = new Date();
   const diaActual = DIAS[ahora.getDay()];
   const turno = horario.find((h) => h.dia === diaActual);
@@ -157,10 +157,10 @@ app.get("/cubalitro", (req, res) => {
  
 // GET /horario
 app.get("/horario", (req, res) => {
-  const DIAS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
-  const hoy  = DIAS[new Date().getDay()];
-  const horario = HORARIO.map((h) => ({ ...h, es_hoy: h.dia === hoy }));
-  res.json({ hoy, horario });
+  const DIAS_SEMANA = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+  const hoy  = DIAS_SEMANA[new Date().getDay()];
+  const horarioFormateado = horario.map((h) => ({ ...h, es_hoy: h.dia === hoy }))
+  res.json({ hoy, horario: horarioFormateado });
 });
  
 // GET /estado
