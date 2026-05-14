@@ -188,7 +188,70 @@ app.get("/bebida/:nombre", (req, res) => { // ruta para buscar una bebida por no
  
   res.json({ ...bebida, precio_formato: formatearPrecio(bebida.precio) });// devuelve la bebida
 });
+
+
+// POST /bebida — añade una bebida nueva a la carta
+app.post("/bebida", (req, res) => { // ruta para añadir una bebida nueva
+  const { cate, nombre, desc, precio, marca } = req.body; // recoge los campos del body
  
+  if (!cate || !nombre || !desc || !precio || !marca) { // comprueba que no falte ningún campo
+    return res.status(400).json({ error: "Faltan campos. Necesito: cate, nombre, desc, precio, marca." });
+  }
+ 
+  const categorias = ["chupito", "cubata", "cerveza"]; // categorías válidas
+  if (!categorias.includes(cate)) { // comprueba que la categoría sea válida
+    return res.status(400).json({ error: `Categoría no válida. Usa: ${categorias.join(", ")}` });
+  }
+ 
+  const yaExiste = BEBIDAS.find((b) => b.nombre.toLowerCase() === nombre.toLowerCase()); // comprueba que no exista ya
+  if (yaExiste) { // si ya existe devuelve error
+    return res.status(409).json({ error: `"${nombre}" ya existe en la carta.` });
+  }
+ 
+  const nuevaBebida = { cate, nombre, desc, precio: Number(precio), marca }; // crea el objeto de la bebida
+  BEBIDAS.push(nuevaBebida); // la añade al array
+ 
+  res.status(201).json({ mensaje: `"${nombre}" añadida a la carta.`, bebida: nuevaBebida }); // responde con la bebida creada
+});
+
+// PUT /bebida/:nombre — edita una bebida existente
+app.put("/bebida/:nombre", (req, res) => { // ruta para editar una bebida
+  const nombre = req.params.nombre.toLowerCase(); // recoge el nombre de la URL
+  const index = BEBIDAS.findIndex((b) => b.nombre.toLowerCase() === nombre); // busca su posición en el array
+ 
+  if (index === -1) { // si no la encuentra
+    return res.status(404).json({ error: `No encontramos "${req.params.nombre}" en la carta.` });
+  }
+ 
+  const { cate, desc, precio, marca } = req.body; // recoge los campos que quiere cambiar
+ 
+  if (cate) { // si manda categoría la actualiza
+    const categorias = ["chupito", "cubata", "cerveza"];
+    if (!categorias.includes(cate)) { // valida que sea una categoría válida
+      return res.status(400).json({ error: `Categoría no válida. Usa: ${categorias.join(", ")}` });
+    }
+    BEBIDAS[index].cate = cate;
+  }
+  if (desc)   BEBIDAS[index].desc  = desc; // si manda descripción la actualiza
+  if (precio) BEBIDAS[index].precio = Number(precio); // si manda precio lo actualiza
+  if (marca)  BEBIDAS[index].marca  = marca; // si manda marca la actualiza
+ 
+  res.json({ mensaje: `"${BEBIDAS[index].nombre}" actualizada.`, bebida: BEBIDAS[index] }); // devuelve la bebida actualizada
+});
+
+// DELETE /bebida/:nombre — elimina una bebida de la carta
+ app.delete("/bebida/:nombre", (req, res) => { // ruta para eliminar una bebida
+  const nombre = req.params.nombre.toLowerCase(); // recoge el nombre de la URL
+  const index = BEBIDAS.findIndex((b) => b.nombre.toLowerCase() === nombre); // busca su posición en el array
+ 
+  if (index === -1) { // si no la encuentra
+    return res.status(404).json({ error: `No encontramos "${req.params.nombre}" en la carta.` });
+  }
+ 
+  const eliminada = BEBIDAS.splice(index, 1)[0]; // la elimina del array y guarda cuál era
+  res.json({ mensaje: `"${eliminada.nombre}" eliminada de la carta.`, bebida: eliminada }); // confirma la eliminación
+});
+
 app.post("/pedido", (req, res) => { // ruta para calcular un pedido
   const { bebidas } = req.body; // recoge el array de bebidas del body
  
@@ -220,11 +283,14 @@ app.use((err, req, res, _next) => {// middleware para errores internos
 app.listen(PORT, () => {
   console.log(`El Cubalitro API corriendo en http://localhost:${PORT}`);
   console.log("  GET  /carta               → Toda la carta");
-  console.log("  GET  /carta?cate=chupito   → Filtrar por cateegoría");
+  console.log("  GET  /carta?cate=chupito  → Filtrar por cateegoría");
   console.log("  GET  /carta/buscar?q=ron  → Buscar bebida");
   console.log("  GET  /cubalitro           → Especialidad de la casa");
   console.log("  GET  /horario             → Horario semanal");
   console.log("  GET  /estado              → ¿Abierto ahora mismo?");
   console.log("  GET  /bebida/:nombre      → Detalle de una bebida");
+  console.log("  POST /bebida              → Añadir bebida nueva");
+  console.log("  PUT  /bebida/:nombre      → Editar una bebida");
+  console.log("  DELETE /bebida/:nombre    → Eliminar una bebida");
   console.log("  POST /pedido              → Calcular total de una ronda");
 });
