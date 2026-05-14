@@ -1,9 +1,8 @@
 //dia 3 construccion de la api 
-const express = require("express");
-const app = express();
-app.use(express.json());
- 
-const PORT = process.env.PORT || 7777;
+const express = require("express");// importa express
+const app = express();// crea la app
+app.use(express.json());// permite leer JSON en el body
+const PORT = process.env.PORT || 7777;// puerto 7777 por defecto
 //dia 1 Datos de las bebidas
 const BEBIDAS = [
   // --- Chupitos ---
@@ -30,13 +29,13 @@ const BEBIDAS = [
   { cate: "cerveza", nombre: "Guinness",      desc: "Stout irlandesa, cremosa y oscura.",       precio: 4.00, marca: "Guinness"     },
 ];
 //dia 2 mas datos y funciones
-const CUBALITRO = {
+const CUBALITRO = {  // objeto con la especialidad de la casa
   nombre:       "El Cubalitro",
   descripcion:  "Un litro entero de nuestro combinado estrella. Perfecto para compartir... o no.",
   precio:       9.00,
   ingredientes: ["Jägermeister — 200ml","red bull — hasta arriba","Hielo extra picado","Lima fresca en rodajas","Vaso de 1 litro propio del bar",],
 };
-const horario = [
+const horario = [  // array con el horario de cada día
 {dia: "Lunes",    abre:"19:00",     cierra:"2:00"},
 {dia: "Martes",   abre:"19:00",     cierra:"2:00"},
 {dia: "Miercoles",abre:"19:00",     cierra:"3:00"},
@@ -46,95 +45,94 @@ const horario = [
 {dia: "Domingo",  abre:"18:00",     cierra:"2:00"},
 ];
 //pa filtrar el tipo de bebida que quiere
-function filtrarBebidas(categoria) {
-  if (categoria === "todos") return BEBIDAS;
-  return BEBIDAS.filter((b) => b.cat === categoria);
+function filtrarBebidas(categoria) {// filtra bebidas por categoría
+  if (categoria === "todos") return BEBIDAS;// si pide todos devuelve el array entero
+  return BEBIDAS.filter((b) => b.cate === categoria); // si no filtra por la categoría
 }
 //ahora es para que te diga que bebida dentro de la categoria que has elegido
-function buscarBebida(termino) {
-  const t = termino.toLowerCase().trim();
+function buscarBebida(termino) { // busca bebidas por nombre o marca
+  const t = termino.toLowerCase().trim();// pasa el término a minúsculas
   return BEBIDAS.filter(
     (b) =>
-      b.nombre.toLowerCase().includes(t) ||
-      b.marca.toLowerCase().includes(t)
+      b.nombre.toLowerCase().includes(t) || // comprueba si el nombre contiene el término
+      b.marca.toLowerCase().includes(t) // o si la marca lo contiene
   );
 }
-function formatearPrecio(precio) {
-  return precio.toFixed(2).replace(".", ",") + " €";
+function formatearPrecio(precio) {  // convierte número a texto con formato euro
+  return precio.toFixed(2).replace(".", ",") + " €";  // ej: 5.00 → "5,00 €"
 }
-function calcularPedido(pedido) {
-  const lineas = [];
-  let total = 0;
+function calcularPedido(pedido) { // calcula el total de una ronda
+  const lineas = [];// array donde se guardan las líneas del pedido
+  let total = 0; // acumulador del precio total
  
-  pedido.forEach((nombre) => {
-    // Busca primero en BEBIDAS, luego comprueba si es el Cubalitro
-    const esCubalitro =
+  pedido.forEach((nombre) => {// recorre cada bebida del pedido
+    const esCubalitro = // comprueba si es el cubalitro
       nombre.toLowerCase().includes("cubalitro");
  
-    if (esCubalitro) {
+    if (esCubalitro) { // si es el cubalitro lo añade aparte
       lineas.push({ nombre: CUBALITRO.nombre, precio: CUBALITRO.precio });
-      total += CUBALITRO.precio;
+      total += CUBALITRO.precio; // suma su precio al total
       return;
     }
  
-    const bebida = BEBIDAS.find(
+    const bebida = BEBIDAS.find(  // busca la bebida en el array por nombre
       (b) => b.nombre.toLowerCase() === nombre.toLowerCase()
     );
  
-    if (bebida) {
+    if (bebida) { // si la encuentra la añade a las líneas
       lineas.push({ nombre: bebida.nombre, precio: bebida.precio });
-      total += bebida.precio;
+      total += bebida.precio;  // suma su precio al total
     } else {
       lineas.push({ nombre, precio: null, error: "No encontrado" });
     }
   });
  
   return {
-    lineas,
-    total: formatearPrecio(total),
+    lineas,  // devuelve las líneas del pedido
+    total: formatearPrecio(total), // y el total formateado
   };
 }
-function estaAbierto() {
+function estaAbierto() { // comprueba si el bar está abierto ahora mismo
   const DIAS = ["Domingo","Lunes","Martes","Miercoles","Jueves","Viernes","Sabado"];
-  const ahora = new Date();
-  const diaActual = DIAS[ahora.getDay()];
-  const turno = horario.find((h) => h.dia === diaActual);
+  const ahora = new Date();// obtiene la fecha y hora actual
+  const diaActual = DIAS[ahora.getDay()];// saca el nombre del día de hoy
+  const turno = horario.find((h) => h.dia === diaActual);// busca el horario de hoy
  
-  if (!turno) return { abierto: false, mensaje: "Hoy cerramos." };
+  if (!turno) return { abierto: false, mensaje: "Hoy cerramos." };// si no hay turno cierra
  
-  const [hA, mA] = turno.abre.split(":").map(Number);
-  const [hC, mC] = turno.cierra.split(":").map(Number);
  
-  const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
-  const minutosAbre  = hA * 60 + mA;
-  // Si el cierre es de madrugada lo pasamos al día siguiente
-  const minutesCierre = hC < hA ? hC * 60 + mC + 24 * 60 : hC * 60 + mC;
+  const [hA, mA] = turno.abre.split(":").map(Number);// separa hora y minuto de apertura
+  const [hC, mC] = turno.cierra.split(":").map(Number);// separa hora y minuto de cierre
  
-  const abierto = minutosAhora >= minutosAbre && minutosAhora < minutesCierre;
+  const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();// hora actual en minutos
+  const minutosAbre  = hA * 60 + mA;// apertura en minutos
+  const minutesCierre = hC < hA ? hC * 60 + mC + 24 * 60 : hC * 60 + mC;// cierre en minutos, suma 24h si es madrugada
+ 
+  const abierto = minutosAhora >= minutosAbre && minutosAhora < minutesCierre;// compara horas
  
   return {
-    abierto,
-    mensaje: abierto? `Abierto. Cerramos a las ${turno.cierra}.`: `Cerrado. Hoy abrimos a las ${turno.abre}.`,
+    abierto,// true o false
+    mensaje: abierto? `Abierto. Cerramos a las ${turno.cierra}.`: `Cerrado. Hoy abrimos a las ${turno.abre}.`,// mensaje según estado
   };
 }
  
-app.use((req, res, next) => {
-  const ahora = new Date().toLocaleTimeString("es-ES");
-  console.log(`[${ahora}] ${req.method} ${req.url}`);
-  next();
+app.use((req, res, next) => { // middleware que se ejecuta en cada petición
+  const ahora = new Date().toLocaleTimeString("es-ES");// hora actual
+  console.log(`[${ahora}] ${req.method} ${req.url}`);// imprime en consola método y ruta
+  next(); // pasa a la siguiente función
 });
 
-app.get("/carta", (req, res) => {
-  const { cat } = req.query;
-  const categorias = ["chupito", "cubata", "cerveza"];
+app.get("/carta", (req, res) => {// ruta para obtener la carta
+  const { cate } = req.query;   // recoge el query param ?cat=
+  const categorias = ["chupito", "cubata", "cerveza"]; // cateegorías válidas
  
-  if (cat && !categorias.includes(cat)) {
+  if (cate && !categorias.includes(cate)) { // si la categoría no es válida
     return res.status(400).json({
       error: `Categoría no válida. Usa: ${categorias.join(", ")}`,
     });
   }
  
-  const bebidas = filtrarBebidas(cat || "todos");
+  const bebidas = filtrarBebidas(cate || "todos");
   res.json({ total: bebidas.length, bebidas });
 });
  
@@ -222,7 +220,7 @@ app.use((err, req, res, _next) => {
 app.listen(PORT, () => {
   console.log(`El Cubalitro API corriendo en http://localhost:${PORT}`);
   console.log("  GET  /carta               → Toda la carta");
-  console.log("  GET  /carta?cat=chupito   → Filtrar por categoría");
+  console.log("  GET  /carta?cate=chupito   → Filtrar por cateegoría");
   console.log("  GET  /carta/buscar?q=ron  → Buscar bebida");
   console.log("  GET  /cubalitro           → Especialidad de la casa");
   console.log("  GET  /horario             → Horario semanal");
