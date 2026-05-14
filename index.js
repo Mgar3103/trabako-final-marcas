@@ -137,85 +137,85 @@ app.get("/carta", (req, res) => {// ruta para obtener la carta
 });
  
 // GET /carta/buscar?q=ron
-app.get("/carta/buscar", (req, res) => {
-  const { q } = req.query;
+app.get("/carta/buscar", (req, res) => {// ruta para buscar bebidas
+  const { q } = req.query; // recoge el query param ?q=
  
-  if (!q || q.trim() === "") {
-    return res.status(400).json({ error: "Parámetro ?q= requerido." });
+  if (!q || q.trim() === "") { // si no hay término de búsqueda
+    return res.status(400).json({ error: "Parámetro ?q= requerido." }); // error 400
   }
  
-  const resultados = buscarBebida(q);
-  res.json({ termino: q, total: resultados.length, resultados });
+  const resultados = buscarBebida(q);// busca en el array
+  res.json({ termino: q, total: resultados.length, resultados });// devuelve resultados
 });
  
 // GET /cubalitro
-app.get("/cubalitro", (req, res) => {
-  res.json({ ...CUBALITRO, precio_formato: formatearPrecio(CUBALITRO.precio) });
+app.get("/cubalitro", (req, res) => { // ruta para ver la especialidad
+  res.json({ ...CUBALITRO, precio_formato: formatearPrecio(CUBALITRO.precio) });// devuelve el objeto con precio formateado
 });
  
 // GET /horario
-app.get("/horario", (req, res) => {
+app.get("/horario", (req, res) => { // ruta para ver el horario
   const DIAS_SEMANA = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
-  const hoy  = DIAS_SEMANA[new Date().getDay()];
-  const horarioFormateado = horario.map((h) => ({ ...h, es_hoy: h.dia === hoy }))
-  res.json({ hoy, horario: horarioFormateado });
+  const hoy  = DIAS_SEMANA[new Date().getDay()]; // día de hoy
+  const horarioFormateado = horario.map((h) => ({ ...h, es_hoy: h.dia === hoy })) // marca el día de hoy
+  res.json({ hoy, horario: horarioFormateado }); // devuelve el horario
 });
  
 // GET /estado
-app.get("/estado", (req, res) => {
-  res.json(estaAbierto());
+app.get("/estado", (req, res) => {// ruta para saber si está abierto
+  res.json(estaAbierto()); // llama a la función y devuelve el resultado
 });
  
 // GET /bebida/:nombre
-app.get("/bebida/:nombre", (req, res) => {
-  const nombre = req.params.nombre.toLowerCase();
+app.get("/bebida/:nombre", (req, res) => { // ruta para buscar una bebida por nombre
+  const nombre = req.params.nombre.toLowerCase();  // recoge el parámetro de la URL en minúsculas
  
-  if (nombre === "cubalitro" || nombre === "el cubalitro") {
+  if (nombre === "cubalitro" || nombre === "el cubalitro") {// si pide el cubalitro
     return res.json({
       ...CUBALITRO,
       precio_formato: formatearPrecio(CUBALITRO.precio),
-      es_especialidad: true,
+      es_especialidad: true, // lo marca como especialidad
     });
   }
  
-  const bebida = BEBIDAS.find((b) => b.nombre.toLowerCase() === nombre);
+  const bebida = BEBIDAS.find((b) => b.nombre.toLowerCase() === nombre);// busca en el array
  
-  if (!bebida) {
+  if (!bebida) {// si no la encuentra
     return res.status(404).json({
       error: `No encontramos "${req.params.nombre}" en la carta.`,
     });
   }
  
-  res.json({ ...bebida, precio_formato: formatearPrecio(bebida.precio) });
+  res.json({ ...bebida, precio_formato: formatearPrecio(bebida.precio) });// devuelve la bebida
 });
  
-app.post("/pedido", (req, res) => {
-  const { bebidas } = req.body;
+app.post("/pedido", (req, res) => { // ruta para calcular un pedido
+  const { bebidas } = req.body; // recoge el array de bebidas del body
  
-  if (!bebidas || !Array.isArray(bebidas) || bebidas.length === 0) {
+  if (!bebidas || !Array.isArray(bebidas) || bebidas.length === 0) { // valida que el body sea correcto
     return res.status(400).json({
-      error: 'Body inválido. Envía { "bebidas": ["nombre1", "nombre2"] }',
+      error: 'Body inválido. Envía { "bebidas": ["nombre1", "nombre2"] }', // error 400
     });
   }
  
-  const resultado = calcularPedido(bebidas);
-  const noEncontradas = resultado.lineas.filter((l) => l.error);
+  const resultado = calcularPedido(bebidas);  // calcula el pedido
+  const noEncontradas = resultado.lineas.filter((l) => l.error);// filtra las que no existen
  
-  res.status(noEncontradas.length > 0 ? 207 : 200).json({
+  res.status(noEncontradas.length > 0 ? 207 : 200).json({ // 207 si hay advertencias, 200 si todo ok
     ...resultado,
     advertencias: noEncontradas.length > 0
       ? noEncontradas.map((l) => `"${l.nombre}" no está en la carta.`)
-      : [],
+      : [],// array vacío si no hay advertencias
   });
 });
  
-app.use((req, res) => {
+app.use((req, res) => {  // middleware para rutas que no existen
   res.status(404).json({ error: `Ruta ${req.url} no existe.` });
 });
  
-app.use((err, req, res, _next) => {
-  console.error("Error interno:", err.message);
-  res.status(500).json({ error: "Error interno del servidor." });
+app.use((err, req, res, _next) => {// middleware para errores internos
+  console.error("Error interno:", err.message);// imprime el error en consola
+  res.status(500).json({ error: "Error interno del servidor." });// error 500
 });
 app.listen(PORT, () => {
   console.log(`El Cubalitro API corriendo en http://localhost:${PORT}`);
